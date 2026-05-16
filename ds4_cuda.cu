@@ -712,11 +712,6 @@ static int cuda_model_prefetch_range(const void *model_map, uint64_t model_size,
         (void)cudaGetLastError();
         return 0;
     }
-    cudaMemLocation loc;
-    memset(&loc, 0, sizeof(loc));
-    loc.type = cudaMemLocationTypeDevice;
-    loc.id = device;
-
     const long page_sz_l = sysconf(_SC_PAGESIZE);
     const uint64_t page_sz = page_sz_l > 0 ? (uint64_t)page_sz_l : 4096u;
     const uintptr_t host_addr = (uintptr_t)((const char *)model_map + map_offset);
@@ -726,13 +721,13 @@ static int cuda_model_prefetch_range(const void *model_map, uint64_t model_size,
     void *pre_ptr = (void *)pre_addr;
 
     const double t0 = cuda_wall_sec();
-    err = cudaMemAdvise(pre_ptr, (size_t)pre_bytes, cudaMemAdviseSetReadMostly, loc);
+    err = cudaMemAdvise(pre_ptr, (size_t)pre_bytes, cudaMemAdviseSetReadMostly, device);
     if (err != cudaSuccess) {
         fprintf(stderr, "ds4: CUDA model read-mostly advise skipped: %s\n", cudaGetErrorString(err));
         (void)cudaGetLastError();
         return 0;
     }
-    err = cudaMemAdvise(pre_ptr, (size_t)pre_bytes, cudaMemAdviseSetPreferredLocation, loc);
+    err = cudaMemAdvise(pre_ptr, (size_t)pre_bytes, cudaMemAdviseSetPreferredLocation, device);
     if (err != cudaSuccess) {
         fprintf(stderr, "ds4: CUDA model preferred-location advise skipped: %s\n", cudaGetErrorString(err));
         (void)cudaGetLastError();
@@ -748,7 +743,7 @@ static int cuda_model_prefetch_range(const void *model_map, uint64_t model_size,
         }
     }
 
-    err = cudaMemPrefetchAsync(pre_ptr, (size_t)pre_bytes, loc, 0, g_model_prefetch_stream);
+    err = cudaMemPrefetchAsync(pre_ptr, (size_t)pre_bytes, device, g_model_prefetch_stream);
     if (err != cudaSuccess) {
         fprintf(stderr, "ds4: CUDA model prefetch skipped: %s\n", cudaGetErrorString(err));
         (void)cudaGetLastError();
